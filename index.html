@@ -683,20 +683,12 @@
 
   <!-- Controls -->
   <div class="control-strip" style="display: flex; flex-direction: column; gap: 10px; align-items: stretch; padding: 12px 14px;">
-    <!-- Fila 1: Filtros de Fecha y Turno (con auto-ajuste) -->
+    <!-- Fila 1: Filtros de Fecha (sincronizada con el Día) y Turno Actual -->
     <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%;">
-      <label for="daySelect" style="font-size: 12.5px; font-weight: 600;">🗓️ Día:</label>
-      <select id="daySelect" onchange="onDayChanged()" style="padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 12.5px; font-weight: 600; outline: none; background: #f8fafc; flex: 1; min-width: 90px;">
-        <option value="DOMINGO">Domingo</option>
-        <option value="LUNES">Lunes</option>
-        <option value="MARTES" selected>Martes</option>
-        <option value="MIERCOLES">Miércoles</option>
-        <option value="JUEVES">Jueves</option>
-        <option value="VIERNES">Viernes</option>
-        <option value="SABADO">Sábado</option>
-      </select>
-      
-      <input type="date" id="sessionDate" onchange="onDateChanged()" style="padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 12.5px; font-weight: 600; outline: none; background: #f8fafc; flex: 1; min-width: 110px;">
+      <label for="sessionDate" style="font-size: 12.5px; font-weight: 600;">🗓️ Fecha:</label>
+      <input type="date" id="sessionDate" onchange="onDateChanged()" style="padding: 6px 8px; border: 1.5px solid #93c5fd; border-radius: 6px; font-size: 12.5px; font-weight: 700; outline: none; background: #eff6ff; color: #1e3a8a; flex: 1; min-width: 125px;">
+      <span id="dayBadgeLabel" style="padding: 6px 10px; border: 1px solid #bfdbfe; border-radius: 6px; font-size: 12px; font-weight: 800; background: #dbeafe; color: #1e40af; text-transform: uppercase; white-space: nowrap;">JUEVES</span>
+      <input type="hidden" id="daySelect" value="JUEVES">
       
       <label for="shiftSelect" style="font-size: 12.5px; font-weight: 600;">⏰ Turno:</label>
       <select id="shiftSelect" onchange="onShiftChanged()" style="padding: 6px 8px; border: 1px solid #94a3b8; border-radius: 6px; font-size: 12.5px; font-weight: 600; outline: none; background: #f8fafc; flex: 1; min-width: 100px;">
@@ -1488,28 +1480,65 @@ function cerrarModalNotificaciones() {
   let activePreviewDocPatient = null;
   let previousState = null;
 
-    function goHome() {
+  function getCurrentShiftByTime(dateObj = new Date()) {
+    const mins = dateObj.getHours() * 60 + dateObj.getMinutes();
+    // 1er Matutino: 06:00 - 09:59 (360 - 599)
+    // 2do Matutino: 10:00 - 13:29 (600 - 809)
+    // 1er Vespertino: 13:30 - 16:59 (810 - 1019)
+    // 2do Vespertino: 17:00 - 20:29 (1020 - 1229)
+    // 1er Nocturno: 20:30 - 23:29 (1230 - 1409)
+    // 2do Nocturno: 23:30 - 05:59
+    if (mins >= 360 && mins < 600) return 'MATUTINO_1';
+    if (mins >= 600 && mins < 810) return 'MATUTINO_2';
+    if (mins >= 810 && mins < 1020) return 'VESPERTINO_1';
+    if (mins >= 1020 && mins < 1230) return 'VESPERTINO_2';
+    if (mins >= 1230 && mins < 1410) return 'NOCTURNO_1';
+    return 'NOCTURNO_2';
+  }
+
+  function syncDayBadge(dayName) {
+    const dayLabels = {
+      DOMINGO: 'Domingo', LUNES: 'Lunes', MARTES: 'Martes',
+      MIERCOLES: 'Miércoles', JUEVES: 'Jueves', VIERNES: 'Viernes', SABADO: 'Sábado'
+    };
+    const hiddenDay = document.getElementById('daySelect');
+    if (hiddenDay) hiddenDay.value = dayName;
+    const badge = document.getElementById('dayBadgeLabel');
+    if (badge) badge.innerText = dayLabels[dayName] || dayName;
+  }
+
+  function getTodayISO() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
+  function goHome() {
     initDate();
-    document.getElementById('shiftSelect').value = 'TODOS';
-    currentShiftFilter = 'TODOS';
     isolatedPatientId = null;
     previousState = null;
     const sInput = document.getElementById('patientSearchInput');
     if (sInput) sInput.value = '';
     loadDayPatients();
-    showToast("Mostrando censo de hoy");
+    showToast("Mostrando censo del día y turno actual");
   }
 
   function initDate() {
     const today = new Date();
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, '0');
-    const dd = String(today.getDate()).padStart(2, '0');
-    document.getElementById('sessionDate').value = `${yyyy}-${mm}-${dd}`;
+    document.getElementById('sessionDate').value = getTodayISO();
     
     const days = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
     const dayName = days[today.getDay()];
-    document.getElementById('daySelect').value = dayName;
+    syncDayBadge(dayName);
+
+    const turnoActual = getCurrentShiftByTime(today);
+    const shiftSel = document.getElementById('shiftSelect');
+    if (shiftSel) {
+      shiftSel.value = turnoActual;
+      currentShiftFilter = turnoActual;
+    }
     updatePasteDayLabel();
   }
   initDate();
@@ -1573,8 +1602,9 @@ function cerrarModalNotificaciones() {
         snapshot.forEach(docSnap => {
           allPatients.push({ id: docSnap.id, ...docSnap.data() });
         });
-        
-        currentPatients = allPatients.filter(p => !p.eliminado && !p.fusionadoEn && p.origen !== "nefrocenso" && p.origen !== "Censo Drive" && p.dias && p.dias.includes(selectedDay));
+
+        todosLosPacientesDirectorio = allPatients.filter(p => !p.eliminado && !p.fusionadoEn && p.origen !== "nefrocenso" && p.origen !== "Censo Drive" && p.dias && p.dias.length > 0);
+        currentPatients = todosLosPacientesDirectorio.filter(p => p.dias.includes(selectedDay));
         
         const sessionRef = window.fsDoc(window.db, "sesiones", dateKey);
         const sessionSnap = await window.fsGetDoc(sessionRef);
@@ -1582,7 +1612,12 @@ function cerrarModalNotificaciones() {
           const sessionData = sessionSnap.data();
           currentPatients.forEach(p => {
             if (sessionData[p.id]) {
+              const lastMaquinaGlobal = p.maquina;
               Object.assign(p, sessionData[p.id]);
+              // Conservar siempre la última cama registrada del paciente si la sesión no tiene una más reciente o está vacía
+              if (!sessionData[p.id].maquina && lastMaquinaGlobal) {
+                p.maquina = lastMaquinaGlobal;
+              }
               if (p.visitadoAt) {
                 p.visitado = (Date.now() - p.visitadoAt) < 24 * 60 * 60 * 1000;
               } else {
@@ -1609,38 +1644,22 @@ function cerrarModalNotificaciones() {
   }
 
   function onDayChanged() {
-    const targetDayName = document.getElementById('daySelect').value;
-    const days = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
-    const targetDayIdx = days.indexOf(targetDayName);
-    
-    const dateVal = document.getElementById('sessionDate').value;
-    if (dateVal && targetDayIdx !== -1) {
-      const parts = dateVal.split('-');
-      let current = new Date(parts[0], parts[1] - 1, parts[2]);
-      let currentDayIdx = current.getDay();
-      
-      // Ajustar la fecha hacia el día seleccionado dentro de la misma semana (Domingo a Sábado)
-      let diff = targetDayIdx - currentDayIdx;
-      current.setDate(current.getDate() + diff);
-      
-      const yyyy = current.getFullYear();
-      const mm = String(current.getMonth() + 1).padStart(2, '0');
-      const dd = String(current.getDate()).padStart(2, '0');
-      document.getElementById('sessionDate').value = `${yyyy}-${mm}-${dd}`;
-    }
-    loadDayPatients();
+    onDateChanged();
   }
 
   function onDateChanged() {
-    const dateVal = document.getElementById('sessionDate').value;
-    if (dateVal) {
-      const parts = dateVal.split('-');
-      const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
-      const days = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
-      const dayName = days[dateObj.getDay()];
-      
-      document.getElementById('daySelect').value = dayName;
+    const dateInput = document.getElementById('sessionDate');
+    let dateVal = dateInput.value;
+    if (!dateVal) {
+      dateVal = getTodayISO();
+      dateInput.value = dateVal;
     }
+    const parts = dateVal.split('-');
+    const dateObj = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    const days = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
+    const dayName = days[dateObj.getDay()];
+    syncDayBadge(dayName);
+    isolatedPatientId = null;
     loadDayPatients();
   }
 
@@ -1654,28 +1673,17 @@ function cerrarModalNotificaciones() {
     isolatedPatientId = null;
     document.getElementById('patientSearchInput').value = '';
     if (previousState) {
-      document.getElementById('daySelect').value = previousState.day;
+      if (previousState.date) {
+        document.getElementById('sessionDate').value = previousState.date;
+      }
+      syncDayBadge(previousState.day);
       document.getElementById('shiftSelect').value = previousState.shift;
       currentShiftFilter = previousState.shift;
       updatePasteDayLabel();
-      
-      const targetDayIdx = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"].indexOf(previousState.day);
-      const dateVal = document.getElementById('sessionDate').value;
-      if (dateVal && targetDayIdx !== -1) {
-        const parts = dateVal.split('-');
-        let current = new Date(parts[0], parts[1] - 1, parts[2]);
-        let diff = targetDayIdx - current.getDay();
-        current.setDate(current.getDate() + diff);
-        const yyyy = current.getFullYear();
-        const mm = String(current.getMonth() + 1).padStart(2, '0');
-        const dd = String(current.getDate()).padStart(2, '0');
-        document.getElementById('sessionDate').value = `${yyyy}-${mm}-${dd}`;
-      }
-      
       previousState = null;
       loadDayPatients();
     } else {
-      renderCards();
+      loadDayPatients();
     }
   }
 
@@ -2006,6 +2014,7 @@ function cerrarModalNotificaciones() {
         const pRef = window.fsDoc(window.db, "pacientes", id);
         await window.fsUpdateDoc(pRef, {
           nombre: p.nombre,
+          maquina: p.maquina || '',
           nss_base: p.nss_base || '',
           nss_dig: p.nss_dig || '',
           nss: p.nss || '',
@@ -3090,7 +3099,7 @@ MÉDICOS RESPONSABLES: ${medico}`;
     closeMoverDiaModal();
 
     // Switch daySelect to the new day and load its patients
-    document.getElementById('daySelect').value = diaDestino;
+    syncDayBadge(diaDestino);
     updatePasteDayLabel();
     await loadDayPatients();
 
@@ -4387,13 +4396,21 @@ MÉDICOS RESPONSABLES: ${medico}`;
     }
   }
 
-  // ACTUALIZACIÓN DINÁMICA DE NOMBRE Y ORDEN ASCENDENTE DE CAMA
+  // ACTUALIZACIÓN DINÁMICA DE NOMBRE Y CAMA SIN DESUBICAR LA FICHA ACTIVA
   async function onMaquinaChanged(id, newVal) {
     const p = currentPatients.find(item => item.id === id);
     if (!p) return;
     p.maquina = newVal.trim();
+    const dirP = (todosLosPacientesDirectorio || []).find(item => item.id === id);
+    if (dirP) dirP.maquina = p.maquina;
     await savePatientData(id, true, false);
-    renderCards();
+    const cardEl = document.getElementById(`card_${id}`);
+    if (cardEl) {
+      cardEl.classList.remove('card-highlight');
+      void cardEl.offsetWidth;
+      cardEl.classList.add('card-highlight');
+      cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     showToast(`Cama actualizada a: ${p.maquina || 'S/N'}`);
   }
 
@@ -4792,24 +4809,61 @@ function detectarYMostrarDuplicados() {
   async function irAPacienteDesdeDirectorio(patientId, dia, turno) {
     closeDirectorioPacientesModal();
 
+    const currentDateVal = document.getElementById('sessionDate').value || getTodayISO();
+    const currentDayVal = document.getElementById('daySelect').value;
+
     if (!isolatedPatientId) {
       previousState = {
-        day: document.getElementById('daySelect').value,
+        date: currentDateVal,
+        day: currentDayVal,
         shift: currentShiftFilter
       };
     }
 
-    const daySelect = document.getElementById('daySelect');
-    let dayChanged = false;
-    if (daySelect.value !== dia) {
-      daySelect.value = dia;
-      updatePasteDayLabel();
-      dayChanged = true;
+    // Conservar la fecha del calendario activa (por ejemplo hoy) para que la visita se guarde en esa fecha
+    document.getElementById('sessionDate').value = currentDateVal;
+    syncDayBadge(currentDayVal);
+    updatePasteDayLabel();
+
+    // Asegurar que el paciente esté cargado en currentPatients con sus datos más recientes y su última cama
+    let p = currentPatients.find(item => item.id === patientId);
+    if (!p) {
+      const fromDir = (todosLosPacientesDirectorio || []).find(item => item.id === patientId);
+      if (fromDir) {
+        p = { ...fromDir };
+        currentPatients.push(p);
+      } else if (window.db) {
+        try {
+          const pSnap = await window.fsGetDoc(window.fsDoc(window.db, "pacientes", patientId));
+          if (pSnap.exists()) {
+            p = { id: pSnap.id, ...pSnap.data() };
+            currentPatients.push(p);
+          }
+        } catch (e) {}
+      }
+    }
+
+    // Si hay datos guardados para esta fecha exacta en Firestore, mezclarlos manteniendo la última cama
+    if (p && window.db) {
+      try {
+        const sessionSnap = await window.fsGetDoc(window.fsDoc(window.db, "sesiones", currentDateVal));
+        if (sessionSnap.exists() && sessionSnap.data()[patientId]) {
+          const sData = sessionSnap.data()[patientId];
+          const lastMaq = p.maquina;
+          Object.assign(p, sData);
+          if (!sData.maquina && lastMaq) p.maquina = lastMaq;
+          if (p.visitadoAt) {
+            p.visitado = (Date.now() - p.visitadoAt) < 24 * 60 * 60 * 1000;
+          } else {
+            p.visitado = (sData.visitado === true);
+          }
+        }
+      } catch (e) {}
     }
 
     // Poner filtro en TODOS en el select y habilitar vista exclusiva
     const shiftSel = document.getElementById('shiftSelect');
-    if(shiftSel) shiftSel.value = 'TODOS';
+    if (shiftSel) shiftSel.value = 'TODOS';
     currentShiftFilter = 'TODOS';
     isolatedPatientId = patientId;
     
@@ -4817,14 +4871,10 @@ function detectarYMostrarDuplicados() {
     const sInput = document.getElementById('patientSearchInput');
     if (sInput) sInput.value = '';
 
-    if (dayChanged) {
-      await loadDayPatients();
-    } else {
-      renderCards();
-    }
+    renderCards();
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    showToast(`Mostrando expediente de paciente`);
+    showToast(`Mostrando ficha de ${p ? p.nombre : 'paciente'} (${getSelectedDateFormatted()})`);
   }
 
   // ==========================================
@@ -6735,6 +6785,29 @@ function detectarYMostrarDuplicados() {
         if (respCama === null) return;
         cama = respCama.trim().toUpperCase();
         document.getElementById('solInputCama').value = cama;
+      }
+
+      // Guardar permanentemente la edad (y sexo si aplica) en el registro del paciente
+      if (pacienteActualModal && pacienteActualModal.id && (edad || sexo)) {
+        const updatesEdad = {};
+        if (edad) {
+          pacienteActualModal.edad = edad;
+          updatesEdad.edad = edad;
+        }
+        if (sexo === 'M' || sexo === 'F') {
+          pacienteActualModal.sexo = sexo;
+          updatesEdad.sexo = sexo;
+        }
+        [currentPatients, todosLosPacientesDirectorio, pacientesNefrocenso].forEach(arr => {
+          if (Array.isArray(arr)) {
+            const found = arr.find(item => item.id === pacienteActualModal.id);
+            if (found) Object.assign(found, updatesEdad);
+          }
+        });
+        if (window.db && window.fsDoc && window.fsUpdateDoc && pacienteActualModal.origen !== 'nefrocenso') {
+          window.fsUpdateDoc(window.fsDoc(window.db, "pacientes", pacienteActualModal.id), updatesEdad)
+            .catch(err => console.warn("Aviso al guardar edad del paciente:", err));
+        }
       }
 
       let dxRxSup = '';
