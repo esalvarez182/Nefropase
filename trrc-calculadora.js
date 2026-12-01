@@ -1,6 +1,6 @@
 /*!
  * Calculadora de prescripción de TRRC · NefroPase
- * Dr. Marco Moro · Servicio de Nefrología · v1.0 (30 de noviembre de 2026)
+ * Dr. Marco Moro · Servicio de Nefrología · v1.1 (30 de noviembre de 2026)
  * Basada en: protocolo HGM 2025 de TRRC, Manual Permanyer 2021 de TRRC,
  * borrador KDIGO 2026 de LRA (cap. 5), ATN 2008, RENAL 2009 y Murugan 2018/2019.
  * Herramienta docente de apoyo al cálculo. No sustituye el juicio clínico ni el protocolo de la unidad.
@@ -38,6 +38,7 @@
   .trrc-f input,.trrc-f select{width:100%;padding:8px 9px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:16px;background:#fff;color:#0f172a;box-sizing:border-box}
   @media(min-width:600px){.trrc-f input,.trrc-f select{font-size:14px}}
   .trrc-f input:focus,.trrc-f select:focus{outline:none;border-color:#1e40af;background:#eff6ff}
+  .trrc-f input:disabled,.trrc-f select:disabled{opacity:.5;background:#f1f5f9}
   .trrc-f .trrc-hint{font-size:10.5px;color:#64748b;margin-top:2px}
   .trrc-res{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   @media(max-width:700px){.trrc-res{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -74,6 +75,7 @@
   const r2 = x => isFinite(x) ? x.toFixed(2) : '—';
   const pct = x => isFinite(x) ? (x * 100).toFixed(1) + ' %' : '—';
   const round10 = x => Math.round(x / 10) * 10;
+  const clampPct = x => isFinite(x) ? Math.min(100, Math.max(0, x)) / 100 : 0;
   const field = (id, label, val, hint, attrs) => `<div class="trrc-f"><label for="${id}">${label}</label><input id="${id}" type="number" inputmode="decimal" step="any" value="${val}" ${attrs || ''}>${hint ? `<div class="trrc-hint">${hint}</div>` : ''}</div>`;
   const sel = (id, label, opts, hint) => `<div class="trrc-f"><label for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option value="${o[0]}"${o[2] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>${hint ? `<div class="trrc-hint">${hint}</div>` : ''}</div>`;
   const kpi = (l, v, u, cls) => `<div class="trrc-k ${cls || ''}"><div class="l">${l}</div><div class="v">${v}</div><div class="u">${u || ''}</div></div>`;
@@ -108,15 +110,21 @@
         </div>
         <div class="trrc-sec">Anticoagulación y flujo de sangre</div>
         <div class="trrc-grid">
-          ${sel('trrcAnti', 'Anticoagulación', [['cit', 'Citrato regional', 1], ['hep', 'Heparina no fraccionada'], ['sin', 'Sin anticoagulación']])}
-          ${field('trrcQb', 'Q<sub>b</sub> (mL/min)', 100, 'HGM: 100 citrato · 120 otras')}
+          ${sel('trrcAnti', 'Anticoagulación', [['sin', 'Sin anticoagulación', 1], ['hep', 'Heparina no fraccionada'], ['cit', 'Citrato regional']])}
+          ${field('trrcQb', 'Q<sub>b</sub> (mL/min)', 120, 'HGM: 100 citrato · 120 otras')}
           ${field('trrcCitDosis', 'Citrato meta (mmol/L sangre)', 3, 'Solo citrato')}
           ${field('trrcCitBolsa', 'Citrato en bolsa (mmol/L)', 18, 'Prismocitrate 18/0')}
         </div>
-        <div class="trrc-grid" style="margin-top:8px">
+        <div class="trrc-sec">Reparto de la dosis</div>
+        <div class="trrc-grid">
+          ${sel('trrcReparto', 'Reposición en', [['pct', 'Porcentaje (%)', 1], ['ml', 'mL/h fijos (HGM)']])}
+          ${field('trrcDialPct', 'Dializante (% de la dosis)', 50, 'CVVHDF; el resto es reposición')}
+          ${field('trrcPrePct', 'Reposición pre (%)', 50, 'Post = 100 − pre')}
           ${field('trrcPBP', 'PBP manual (mL/h)', '', 'Vacío = automático')}
-          ${field('trrcPre', 'Reposición pre (mL/h)', 0, 'Además de la PBP')}
-          ${field('trrcPost', 'Reposición post (mL/h)', 100, 'HGM: 100 fijos (cámara venosa)')}
+        </div>
+        <div class="trrc-grid" style="margin-top:8px">
+          ${field('trrcPre', 'Reposición pre (mL/h)', 0, 'Solo en modo mL/h')}
+          ${field('trrcPost', 'Reposición post (mL/h)', 100, 'Solo en modo mL/h (HGM: 100)')}
           <div class="trrc-f"><label>&nbsp;</label><label class="trrc-chk"><input type="checkbox" id="trrcRound" checked> Redondear a 10 mL/h</label></div>
         </div>
         <div class="trrc-sec">Balance de líquidos (24 h)</div>
@@ -124,7 +132,10 @@
           ${field('trrcIng', 'Ingresos obligados (mL/24 h)', 2400, 'Infusiones, NPT/NE, fármacos, citrato y Ca')}
           ${field('trrcEgr', 'Otros egresos (mL/24 h)', 240, 'Orina, drenajes, sondas')}
           ${field('trrcMeta', 'Meta de balance (mL/24 h)', -1000, 'Negativo = quitar líquido')}
-          ${field('trrcUFman', 'UF neta manual (mL/h)', '', 'Vacío = calculada')}
+          ${sel('trrcUFmodo', 'UF neta', [['bal', 'Calcular por balance', 1], ['man', 'Escribir en mL/h']])}
+        </div>
+        <div class="trrc-grid" style="margin-top:8px">
+          ${field('trrcUFman', 'UF neta (mL/h)', 130, 'Eliminación de líquidos del paciente')}
         </div>
 
         <div class="trrc-sec">Resultado</div>
@@ -218,10 +229,11 @@
     m.querySelectorAll('input,select').forEach(i => { i.addEventListener('input', calcAll); i.addEventListener('change', calcAll); });
     $('trrcAnti').addEventListener('change', onAnti);
     $('trrcMod').addEventListener('change', onMod);
+    $('trrcReparto').addEventListener('change', onModes); $('trrcUFmodo').addEventListener('change', onModes);
     $('trrcCopy').addEventListener('click', copyOrder);
     $('trrcToRev').addEventListener('click', toReview);
     $('trrcReset').addEventListener('click', () => { m.remove(); mount(); open(); });
-    onAnti(); calcAll();
+    onAnti(); onMod(); onModes(); calcAll();
   }
   function open() { mount(); $('trrcModal').style.display = 'flex'; }
   function close() { $('trrcModal').style.display = 'none'; }
@@ -238,6 +250,14 @@
   function onMod() {
     const md = $('trrcMod').value;
     if (md === 'HD') $('trrcPost').value = 0; else if (num('trrcPost') === 0) $('trrcPost').value = 100;
+    $('trrcDialPct').value = md === 'HD' ? 100 : md === 'H' ? 0 : (num('trrcDialPct') === 0 || num('trrcDialPct') === 100 ? 50 : $('trrcDialPct').value);
+    onModes();
+  }
+  function onModes() {
+    const pct = $('trrcReparto').value === 'pct', md = $('trrcMod').value;
+    $('trrcDialPct').disabled = !pct || md !== 'HDF'; $('trrcPrePct').disabled = !pct || md === 'HD';
+    $('trrcPre').disabled = pct; $('trrcPost').disabled = pct;
+    $('trrcUFman').disabled = $('trrcUFmodo').value !== 'man';
     calcAll();
   }
 
@@ -274,13 +294,23 @@
 
     // UF neta
     const ing = num('trrcIng') || 0, egr = num('trrcEgr') || 0, meta = num('trrcMeta') || 0;
-    const ufMan = num('trrcUFman');
+    const ufManual = $('trrcUFmodo').value === 'man', ufMan = ufManual ? num('trrcUFman') : NaN;
     let uf = isFinite(ufMan) ? ufMan : R(Math.max(0, (ing - egr - meta) / 24));
-    if (!isFinite(ufMan) && (ing - egr - meta) < 0) al.push(['warn', 'Con estos ingresos y egresos la UF neta calculada sería negativa: se programa en 0. Revisa la meta de balance.']);
+    if (!ufManual) $('trrcUFman').value = uf;
+    if (!ufManual && (ing - egr - meta) < 0) al.push(['warn', 'Con estos ingresos y egresos la UF neta calculada sería negativa: se programa en 0. Revisa la meta de balance.']);
 
     // reparto según modalidad
-    let qd;
-    if (mod === 'H') { qd = 0; post = Math.max(0, qef - pbp - pre - uf); }
+    let qd; const pctMode = $('trrcReparto').value === 'pct';
+    const dialPct = mod === 'HD' ? 1 : mod === 'H' ? 0 : clampPct(num('trrcDialPct'));
+    const prePct = clampPct(num('trrcPrePct'));
+    if (pctMode) {
+      const disp = qef - pbp - uf;                       // lo que queda para dializante + reposición
+      qd = R(Math.max(0, disp) * dialPct);
+      const rep = Math.max(0, disp - qd);
+      pre = mod === 'HD' ? 0 : R(rep * prePct); post = mod === 'HD' ? 0 : rep - pre;
+      if (mod === 'HD') qd = disp;
+      $('trrcPre').value = pre; $('trrcPost').value = post;
+    } else if (mod === 'H') { qd = 0; post = Math.max(0, qef - pbp - pre - uf); }
     else { qd = qef - pbp - pre - post - uf; }
 
     const conv = pbp + pre + post + uf;
@@ -312,7 +342,7 @@
     if (anti === 'hep') al.push(['info', `Heparina (HGM): bolo de ${r0(20 * peso)} UI (20 UI/kg) e infusión de ${r0(10 * peso)} UI/h = ${r1(10 * peso / 500)} mL/h a 500 UI/mL. TTPa: paciente 40–45 s, circuito > 65 s.`]);
     if (!al.some(a => a[0] === 'bad' || a[0] === 'warn')) al.unshift(['ok', 'La orden cuadra: FF, Hto posfiltro y reposición dentro de metas.']);
 
-    return { peso, talla, imc, pi, pa, pDosis, pLbl, hto, mod, anti, dosis, comp, qbMin, qbH, qp, qef, pbp, pre, post, uf, qd, conv, ff, fd, htoOut, postMax, kEf, dosisEntEst, ufKg, ing, egr, meta, balPac, al };
+    return { peso, talla, imc, pi, pa, pDosis, pLbl, hto, mod, anti, dosis, comp, qbMin, qbH, qp, qef, pbp, pre, post, uf, qd, conv, ff, fd, htoOut, postMax, kEf, dosisEntEst, ufKg, ing, egr, meta, balPac, al, pctMode, dialPct, prePct, ufManual };
   }
 
   const MODN = { HDF: 'CVVHDF (hemodiafiltración venovenosa continua)', HD: 'CVVHD (hemodiálisis venovenosa continua)', H: 'CVVH (hemofiltración venovenosa continua)' };
@@ -329,9 +359,11 @@
       kpi('Q<sub>b</sub>', r0(p.qbMin), `mL/min · Q<sub>p</sub> ${r0(p.qp)} mL/h`) +
       kpi('PBP', r0(p.pbp), p.anti === 'cit' ? 'mL/h · citrato' : 'mL/h') +
       kpi('Dializante (Q<sub>d</sub>)', r0(p.qd), 'mL/h', qdc) +
-      kpi('Reposición pre', r0(p.pre), 'mL/h') +
-      kpi('Reposición post', r0(p.post), `mL/h · máx ${r0(p.postMax)}`, p.post > p.postMax ? 'bad' : '') +
-      kpi('UF neta', r0(p.uf), `mL/h · ${r2(p.ufKg)} mL/kg/h`, uc) +
+      kpi('Reposición pre', r0(p.pre), `mL/h${repPct(p, p.pre)}`) +
+      kpi('Reposición post', r0(p.post), `mL/h${repPct(p, p.post)} · máx ${r0(p.postMax)}`, p.post > p.postMax ? 'bad' : '') +
+      kpi('UF neta', r0(p.uf), `mL/h · ${r2(p.ufKg)} mL/kg/h · ${p.ufManual ? 'manual' : 'por balance'}`, uc) +
+      kpi('UF total (convectiva)', r0(p.conv), 'mL/h = PBP + pre + post + UF neta') +
+      kpi('Balance esperado', (p.balPac > 0 ? '+' : '') + r0(p.balPac), 'mL/24 h con estos ingresos') +
       kpi('Fracción de filtración', pct(p.ff), 'meta < 20–25 %', ffc) +
       kpi('Factor de dilución', r2(p.fd), `K efectiva ${r0(p.kEf)} mL/h`) +
       kpi('Hto posfiltro', isFinite(p.htoOut) ? (p.htoOut * 100).toFixed(0) + ' %' : '—', 'estimado', hc) +
@@ -340,16 +372,18 @@
     $('trrcAlerts').innerHTML = p.al.map(a => `<div class="trrc-al ${a[0]}">${a[1]}</div>`).join('');
     $('trrcFormulas').innerHTML =
       `Q<sub>ef</sub> = ${p.dosis} × ${r1(p.pDosis)} × ${(1 + p.comp).toFixed(2)} = <b>${r0(p.qef)}</b> · ` +
-      `Q<sub>d</sub> = Q<sub>ef</sub> − PBP − pre − post − UF = ${r0(p.qef)} − ${r0(p.pbp)} − ${r0(p.pre)} − ${r0(p.post)} − ${r0(p.uf)} = <b>${r0(p.qd)}</b> · ` +
+      (p.pctMode && p.mod !== 'HD' ? `Disponible = Q<sub>ef</sub> − PBP − UF = ${r0(p.qef)} − ${r0(p.pbp)} − ${r0(p.uf)} = ${r0(p.qef - p.pbp - p.uf)} → dializante ${Math.round(p.dialPct * 100)} % = <b>${r0(p.qd)}</b>; reposición ${r0(p.pre + p.post)} (pre ${Math.round(p.prePct * 100)} % = <b>${r0(p.pre)}</b>, post <b>${r0(p.post)}</b>) · ` :
+      `Q<sub>d</sub> = Q<sub>ef</sub> − PBP − pre − post − UF = ${r0(p.qef)} − ${r0(p.pbp)} − ${r0(p.pre)} − ${r0(p.post)} − ${r0(p.uf)} = <b>${r0(p.qd)}</b> · `) +
       `FF = (${r0(p.pbp)} + ${r0(p.pre)} + ${r0(p.post)} + ${r0(p.uf)}) / (${r0(p.qp)} + ${r0(p.pbp + p.pre)}) = <b>${pct(p.ff)}</b> · ` +
       `UF = (${r0(p.ing)} − ${r0(p.egr)} − (${r0(p.meta)})) / 24 · ` +
       (p.anti === 'cit' ? `PBP = ${num('trrcCitDosis')} mmol/L × ${r1(p.qbH / 1000)} L/h / ${num('trrcCitBolsa')} mmol/L · ` : '') +
       `Hto post = Hto × Q<sub>b</sub> / (Q<sub>b</sub> − post − UF)`;
     $('trrcOrder').textContent = orderText(p);
-    $('trrcSticky').innerHTML = `<span>Q<sub>ef</sub> <b>${r0(p.qef)}</b></span><span>Q<sub>b</sub> <b>${r0(p.qbMin)}</b></span><span>PBP <b>${r0(p.pbp)}</b></span><span>Q<sub>d</sub> <b class="${p.qd < 0 ? 'bad' : ''}">${r0(p.qd)}</b></span><span>Post <b>${r0(p.post)}</b></span><span>UF <b>${r0(p.uf)}</b></span><span>FF <b class="${p.ff > 0.25 ? 'bad' : ''}">${pct(p.ff)}</b></span>`;
+    $('trrcSticky').innerHTML = `<span>Q<sub>ef</sub> <b>${r0(p.qef)}</b></span><span>Q<sub>b</sub> <b>${r0(p.qbMin)}</b></span><span>PBP <b>${r0(p.pbp)}</b></span><span>Q<sub>d</sub> <b class="${p.qd < 0 ? 'bad' : ''}">${r0(p.qd)}</b></span><span>Pre <b>${r0(p.pre)}</b></span><span>Post <b>${r0(p.post)}</b></span><span>UF <b>${r0(p.uf)}</b></span><span>FF <b class="${p.ff > 0.25 ? 'bad' : ''}">${pct(p.ff)}</b></span>`;
     // sincroniza pestañas 2 y 3 sin pisar lo que el usuario ya cambió
     syncIfUntouched('trrcFQef', p.qef); syncIfUntouched('trrcFFD', +p.fd.toFixed(2));
   }
+  function repPct(p, v) { const t = p.pre + p.post; return t > 0 ? ` · ${Math.round(v / t * 100)} % de la reposición` : ''; }
   function syncIfUntouched(id, v) { const e = $(id); if (e && !e.dataset.touched) e.value = v; }
 
   function orderText(p) {
@@ -360,10 +394,11 @@
     L.push(`Dosis de efluente: ${r0(p.qef)} mL/h (${r1(p.qef / p.pDosis)} mL/kg/h; meta entregada ${p.dosis} mL/kg/h + ${r0(p.comp * 100)} %)`);
     L.push(`Flujo de sangre (Qb): ${r0(p.qbMin)} mL/min`);
     L.push(`PBP: ${r0(p.pbp)} mL/h${p.anti === 'cit' ? ` (citrato ${num('trrcCitBolsa')} mmol/L; ${num('trrcCitDosis')} mmol/L de sangre)` : ''}`);
-    if (p.pre) L.push(`Reposición prefiltro: ${r0(p.pre)} mL/h`);
-    L.push(`Reposición posfiltro: ${r0(p.post)} mL/h`);
+    const rt = p.pre + p.post, pc = v => rt > 0 ? ` (${Math.round(v / rt * 100)} %)` : '';
+    L.push(`Reposición prefiltro: ${r0(p.pre)} mL/h${pc(p.pre)}`);
+    L.push(`Reposición posfiltro: ${r0(p.post)} mL/h${pc(p.post)}`);
     L.push(`Dializante: ${r0(p.qd)} mL/h`);
-    L.push(`Eliminación de líquidos (UF neta): ${r0(p.uf)} mL/h · meta de balance ${r0(p.meta)} mL/24 h`);
+    L.push(`Eliminación de líquidos (UF neta): ${r0(p.uf)} mL/h${p.ufManual ? '' : ` · meta de balance ${r0(p.meta)} mL/24 h`}`);
     L.push(`Anticoagulación: ${ANTN[p.anti]}`);
     if (p.anti === 'cit') L.push('  Dializante y reposición sin calcio; calcio por el retorno venoso según Ca2+ sistémico. Ca2+ posfiltro meta < 0.5 mmol/L; sistémico 0.9–1.29 mmol/L; Ca total/Ca2+ < 2.5.');
     if (p.anti === 'hep') L.push(`  Bolo ${r0(20 * p.peso)} UI; infusión ${r0(10 * p.peso)} UI/h (${r1(10 * p.peso / 500)} mL/h a 500 UI/mL). TTPa paciente 40–45 s; circuito > 65 s.`);
