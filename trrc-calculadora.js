@@ -1,6 +1,6 @@
 /*!
  * Calculadora de prescripción de TRRC · NefroPase
- * Dr. Marco Moro · Servicio de Nefrología · v1.0 (noviembre 2026)
+ * Dr. Marco Moro · Servicio de Nefrología · v1.0 (30 de noviembre de 2026)
  * Basada en: protocolo HGM 2025 de TRRC, Manual Permanyer 2021 de TRRC,
  * borrador KDIGO 2026 de LRA (cap. 5), ATN 2008, RENAL 2009 y Murugan 2018/2019.
  * Herramienta docente de apoyo al cálculo. No sustituye el juicio clínico ni el protocolo de la unidad.
