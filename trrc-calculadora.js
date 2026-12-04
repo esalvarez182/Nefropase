@@ -1,6 +1,6 @@
 /*!
  * Calculadora de prescripción de TRRC · NefroPase
- * Dr. Marco Moro · Servicio de Nefrología · v1.2 (30 de noviembre de 2026)
+ * Dr. Marco Moro · Servicio de Nefrología · v1.3 (4 de diciembre de 2026)
  * Basada en: protocolo HGM 2025 de TRRC, Manual Permanyer 2021 de TRRC,
  * borrador KDIGO 2026 de LRA (cap. 5), ATN 2008, RENAL 2009 y Murugan 2018/2019.
  * Herramienta docente de apoyo al cálculo. No sustituye el juicio clínico ni el protocolo de la unidad.
@@ -99,6 +99,7 @@
       <button class="trrc-tab on" data-t="p">1 · Prescripción</button>
       <button class="trrc-tab" data-t="r">2 · Revisión 24 h</button>
       <button class="trrc-tab" data-t="f">3 · Fármacos</button>
+      <button class="trrc-tab" data-t="t">4 · Recambio plasmático</button>
       <button class="trrc-tab" data-t="m">Metas</button>
     </div>
     <div class="trrc-sticky" id="trrcSticky"></div>
@@ -215,6 +216,61 @@
         <div class="trrc-alerts"><div class="trrc-al info">Equivalencia orientativa: ajusta el mantenimiento como si el paciente tuviera una TFG cercana al aclaramiento calculado (más la función renal residual). <b>Da siempre la dosis de carga completa.</b> Revisa de nuevo si cambias la dosis o hay muchas horas sin terapia. En CVVHD pura, el coeficiente de saturación cae en moléculas grandes (vancomicina): el cálculo sobreestima.</div></div>
       </div>
 
+      <!-- RECAMBIO PLASMÁTICO (membrana, PrisMax/Prismaflex TPE 2000) -->
+      <div data-p="t" hidden>
+        <div class="trrc-step"><span class="n">1</span><div><b>Volumen plasmático estimado</b><small>Fórmula de Kaplan: VPE (L) = 0.065 × peso (kg) × (1 − Hto).</small></div></div>
+        <div class="trrc-grid">
+          ${field('trrcTPeso', 'Peso (kg)', 80)}
+          ${field('trrcTHto', 'Hematocrito (%)', 30)}
+        </div>
+        <div class="trrc-sr" id="trrcT1"></div>
+
+        <div class="trrc-step"><span class="n">2</span><div><b>Volumen a recambiar</b><small>Habitual 1–1.5 volúmenes plasmáticos. Fracción removida por sesión = 1 − e<sup>−n</sup>: 1 volumen ≈ 63 %, 1.5 ≈ 78 %; más de 1.5 añade poco.</small></div></div>
+        <div class="trrc-grid">
+          ${field('trrcTN', 'Volúmenes plasmáticos (n)', 1, 'Entre 1 y 1.5')}
+          ${field('trrcTSes', 'Sesiones programadas', 5, 'Según indicación (ASFA)')}
+        </div>
+        <div class="trrc-sr" id="trrcT2"></div>
+
+        <div class="trrc-step"><span class="n">3</span><div><b>Acceso y flujo de sangre</b><small>Set TPE 2000: Q<sub>b</sub> de 100 a 400 mL/min; habitual 100–200. Q<sub>p</sub> = Q<sub>b</sub> × 60 × (1 − Hto).</small></div></div>
+        <div class="trrc-grid">
+          ${field('trrcTQb', 'Q<sub>b</sub> (mL/min)', 150, 'Habitual 100–200')}
+        </div>
+        <div class="trrc-sr" id="trrcT3"></div>
+
+        <div class="trrc-step"><span class="n">4</span><div><b>Tasa de extracción de plasma y tiempo</b><small>En membrana se extrae ≈ 30 % del plasma que pasa por el filtro: FF plasmática = extracción ÷ Q<sub>p</sub> ≤ 30 %. Tope de la máquina ≈ 2,000 mL/h. Tiempo = volumen ÷ extracción.</small></div></div>
+        <div class="trrc-grid">
+          ${field('trrcTRem', 'Extracción de plasma (mL/h)', '', 'Vacío = 25 % de Q<sub>p</sub> (máx. 2,000)')}
+        </div>
+        <div class="trrc-sr" id="trrcT4"></div>
+
+        <div class="trrc-step"><span class="n">5</span><div><b>Líquido de reposición</b><small>Albúmina al 5 % es lo habitual; se puede iniciar con 25–30 % de solución salina. PFC si hay coagulopatía, PTT o sangrado; con ≥ 3 sesiones por semana, los últimos 500 mL con PFC.</small></div></div>
+        <div class="trrc-grid">
+          ${sel('trrcTRep', 'Reposición', [['alb', 'Albúmina 5 %', 1], ['mix', 'Albúmina 5 % + últimos 500 mL de PFC'], ['pfc', 'Plasma fresco congelado (PFC)']])}
+          ${field('trrcTSal', 'Solución salina al inicio (%)', 0, '0–30 % del volumen')}
+          ${sel('trrcTAlbC', 'Albúmina de stock', [['20', 'Albúmina 20 % (10 g/50 mL)', 1], ['25', 'Albúmina 25 % (12.5 g/50 mL)']])}
+          ${field('trrcTBolsa', 'Volumen por bolsa de PFC (mL)', 250, 'Revisar la etiqueta')}
+        </div>
+        <div class="trrc-sr" id="trrcT5"></div>
+
+        <div class="trrc-step"><span class="n">6</span><div><b>Anticoagulación y calcio</b><small>En membrana suele bastar heparina: bolo 40–60 UI/kg (3,000–5,000 UI) y 1,000 UI/h según necesidad. Calcio profiláctico y Ca iónico, sobre todo con PFC (contiene citrato).</small></div></div>
+        <div class="trrc-grid">
+          ${sel('trrcTAnti', 'Anticoagulación', [['hep', 'Heparina no fraccionada', 1], ['sin', 'Sin anticoagulación']])}
+          ${field('trrcTHepB', 'Bolo de heparina (UI/kg)', 50, '40–60 UI/kg')}
+          ${field('trrcTHepI', 'Infusión de heparina (UI/h)', 1000, 'Según necesidad')}
+        </div>
+        <div class="trrc-sr" id="trrcT6"></div>
+
+        <div class="trrc-step"><span class="n">7</span><div><b>Comprobación</b><small>La reposición suma el volumen a recambiar, FF plasmática ≤ 30 %, extracción ≤ 2,000 mL/h, Q<sub>b</sub> dentro del rango del set y 1–1.5 volúmenes.</small></div></div>
+        <div class="trrc-check" id="trrcTCheck"></div>
+        <div class="trrc-res" id="trrcTOut" style="margin-top:10px"></div>
+
+        <div class="trrc-step"><span class="n">8</span><div><b>Orden para el expediente</b><small>Fármacos que se unen a proteínas y anticuerpos terapéuticos (IgG IV, rituximab): administrarlos después de la sesión.</small></div></div>
+        <div class="trrc-order" id="trrcTOrder"></div>
+        <div class="trrc-btns"><button class="trrc-b" id="trrcTCopy">📋 Copiar orden</button></div>
+        <div class="trrc-formula">Fuentes: Ahmed y Kaplan, <i>CJASN</i> 2020;15:1364-70 (recambio por membrana); Kaplan, <i>AJKD</i> 2008;52:1180-96; ASFA 2023, <i>J Clin Apher</i> 2023;38:77-278 (indicaciones y número de sesiones); ficha del set TPE 2000 (Vantive/Baxter).</div>
+      </div>
+
       <!-- METAS -->
       <div data-p="m" hidden>
         <table class="trrc-tbl">
@@ -259,6 +315,7 @@
     $('trrcMod').addEventListener('change', onMod);
     $('trrcReparto').addEventListener('change', onModes); $('trrcUFmodo').addEventListener('change', onModes);
     $('trrcCopy').addEventListener('click', copyOrder);
+    $('trrcTCopy').addEventListener('click', copyT);
     $('trrcToRev').addEventListener('click', toReview);
     $('trrcReset').addEventListener('click', () => { m.remove(); mount(); open(); });
     onAnti(); onMod(); onModes(); calcAll();
@@ -268,6 +325,7 @@
   function tab(t) {
     document.querySelectorAll('#trrcModal .trrc-tab').forEach(x => x.classList.toggle('on', x.dataset.t === t));
     document.querySelectorAll('#trrcModal [data-p]').forEach(x => x.hidden = x.dataset.p !== t);
+    $('trrcSticky').hidden = t !== 'p';
   }
   function onAnti() {
     const a = $('trrcAnti').value;
@@ -518,7 +576,66 @@
       kpi('Equivale a TFG de', '≈ ' + r0(cl), 'mL/min (orientativo)');
   }
 
-  function calcAll() { try { renderP(); renderR(); renderF(); } catch (e) { console.error('TRRC', e); } }
+  // ---------- recambio plasmático ----------
+  let TORD = '';
+  function renderT() {
+    const peso = num('trrcTPeso'), hto = num('trrcTHto') / 100, n = num('trrcTN'), ses = num('trrcTSes');
+    const qbMin = num('trrcTQb'), remMan = num('trrcTRem'), rep = $('trrcTRep').value, salPct = clampPct(num('trrcTSal'));
+    const albC = num('trrcTAlbC') / 100, bolsa = num('trrcTBolsa'), anti = $('trrcTAnti').value, hepB = num('trrcTHepB'), hepI = num('trrcTHepI');
+    const vpe = 0.065 * peso * (1 - hto) * 1000;                 // mL
+    const vex = round10(vpe * n), frac = 1 - Math.exp(-n);
+    const qp = qbMin * 60 * (1 - hto);
+    const rem = isFinite(remMan) ? remMan : Math.min(2000, Math.floor(qp * 0.25 / 10) * 10);
+    const ffp = rem / qp, horas = vex / rem;
+    const sal = round10(vex * salPct);
+    const pfc = rep === 'pfc' ? vex - sal : rep === 'mix' ? Math.min(500, vex - sal) : 0;
+    const alb = vex - sal - pfc;
+    const gAlb = alb * 0.05, vStock = gAlb / albC, vDil = alb - vStock, frascos = Math.ceil(vStock / 50 - 1e-9), bolsas = bolsa > 0 ? Math.ceil(pfc / bolsa - 1e-9) : 0;
+    const hm = h => isFinite(h) ? `${Math.floor(h)} h ${Math.round((h - Math.floor(h)) * 60)} min` : '—';
+    $('trrcT1').innerHTML = `VPE = 0.065 × ${r1(peso)} × ${(1 - hto).toFixed(2)} = <b>${r0(vpe)} mL</b> (${r2(vpe / 1000)} L).`;
+    $('trrcT2').innerHTML = `Volumen a recambiar = ${r0(vpe)} × ${n} = <b>${r0(vex)} mL</b> por sesión · fracción removida ≈ 1 − e<sup>−${n}</sup> = <b>${Math.round(frac * 100)} %</b> de lo que hay en el plasma (sin contar el rebote).`;
+    $('trrcT3').innerHTML = `Q<sub>p</sub> = ${r0(qbMin)} × 60 × ${(1 - hto).toFixed(2)} = <b>${r0(qp)} mL/h</b> de plasma pasan por el filtro.`;
+    $('trrcT4').innerHTML = `${isFinite(remMan) ? 'Extracción manual' : `Extracción = ${r0(qp)} × 0.25 (máx. 2,000)`} = <b>${r0(rem)} mL/h</b> · FF plasmática = ${r0(rem)} ÷ ${r0(qp)} = <b>${pct(ffp)}</b> · tiempo = ${r0(vex)} ÷ ${r0(rem)} = <b>${hm(horas)}</b>.`;
+    $('trrcT5').innerHTML = (sal ? `Solución salina al inicio: <b>${r0(sal)} mL</b>. ` : '') +
+      (alb > 0 ? `Albúmina 5 %: <b>${r0(alb)} mL</b> = ${r1(gAlb)} g → ${r0(vStock)} mL de albúmina al ${num('trrcTAlbC')} % (<b>${frascos} frascos de 50 mL</b>) + ${r0(vDil)} mL de solución salina. ` : '') +
+      (pfc > 0 ? `PFC: <b>${r0(pfc)} mL</b> ≈ <b>${bolsas} bolsas</b> de ${r0(bolsa)} mL. ` : '') +
+      `<br>Por ${r0(ses)} sesiones: ${alb > 0 ? `${r0(gAlb * ses)} g de albúmina (${frascos * ses} frascos)` : ''}${alb > 0 && pfc > 0 ? ' y ' : ''}${pfc > 0 ? `${bolsas * ses} bolsas de PFC` : ''}.`;
+    $('trrcT6').innerHTML = anti === 'hep' ? `Heparina: bolo ${hepB} × ${r1(peso)} = <b>${r0(hepB * peso)} UI</b> · infusión <b>${r0(hepI)} UI/h</b> (${r1(hepI / 500)} mL/h a 500 UI/mL). Vigila sangrado y TTPa.` : `Sin anticoagulación: vigila TMP y coagulación del filtro.`;
+    // comprobación
+    const items = [], it = (s, t) => items.push([s, t]), sum = sal + alb + pfc;
+    it(Math.abs(sum - vex) <= 1 ? 'ok' : 'bad', `Reposición: ${r0(sal)} + ${r0(alb)} + ${r0(pfc)} = ${r0(sum)} ${Math.abs(sum - vex) <= 1 ? '=' : '≠'} volumen a recambiar ${r0(vex)} mL`);
+    it(sal >= 0 && alb >= 0 && pfc >= 0 && rem > 0 && qp > 0 ? 'ok' : 'bad', 'Ningún volumen negativo o vacío');
+    it(ffp > 0.30 ? 'bad' : ffp > 0.25 ? 'warn' : 'ok', `FF plasmática ${pct(ffp)} (≤ 30 %)`);
+    it(rem > 2000 ? 'bad' : 'ok', `Extracción ${r0(rem)} mL/h (≤ 2,000)`);
+    it(qbMin < 100 || qbMin > 400 ? 'bad' : qbMin > 200 ? 'warn' : 'ok', `Q<sub>b</sub> ${r0(qbMin)} mL/min (set 100–400; habitual 100–200)`);
+    it(n < 1 || n > 1.5 ? 'warn' : 'ok', `${n} ${n === 1 ? 'volumen plasmático' : 'volúmenes plasmáticos'} (1–1.5)`);
+    it(salPct > 0.30 ? 'warn' : 'ok', `Solución salina ${Math.round(salPct * 100)} % del volumen (≤ 30 %)`);
+    if (anti === 'hep') it(hepB < 40 || hepB > 60 ? 'warn' : 'ok', `Bolo de heparina ${hepB} UI/kg (40–60)`);
+    const worst = items.some(x => x[0] === 'bad') ? 'bad' : items.some(x => x[0] === 'warn') ? 'warn' : 'ok', ico = { ok: '✅', warn: '⚠️', bad: '❌' };
+    $('trrcTCheck').className = 'trrc-check ' + worst;
+    $('trrcTCheck').innerHTML = `<div class="t">${worst === 'ok' ? '✅ La prescripción cuadra' : worst === 'warn' ? '⚠️ Cuadra, pero revisa los puntos en ámbar' : '❌ No cuadra: corrige los puntos en rojo'}</div>` + items.map(x => `<div class="i"><span>${ico[x[0]]}</span><span>${x[1]}</span></div>`).join('');
+    $('trrcTOut').innerHTML = kpi('VPE', r0(vpe), 'mL', '') + kpi('Volumen a recambiar', r0(vex), `mL · ${n} VPE · ${Math.round(frac * 100)} % removido`, 'main') +
+      kpi('Q<sub>b</sub> / Q<sub>p</sub>', r0(qbMin), `mL/min · Q<sub>p</sub> ${r0(qp)} mL/h`) + kpi('Extracción', r0(rem), `mL/h · FF ${pct(ffp)}`, ffp > 0.30 ? 'bad' : ffp > 0.25 ? 'warn' : 'ok') +
+      kpi('Duración', hm(horas), 'por sesión') + kpi('Albúmina', r1(gAlb), `g · ${frascos} frascos al ${num('trrcTAlbC')} %`) + kpi('PFC', r0(pfc), `mL · ${bolsas} bolsas`) + kpi('Solución salina', r0(sal + Math.max(0, vDil)), 'mL (inicio + dilución)');
+    const RN = { alb: 'Albúmina 5 %', mix: 'Albúmina 5 % + últimos 500 mL de PFC', pfc: 'Plasma fresco congelado' };
+    const L = ['RECAMBIO PLASMÁTICO TERAPÉUTICO (membrana, TPE 2000)',
+      `Peso ${r1(peso)} kg · Hto ${r0(hto * 100)} % · VPE ${r0(vpe)} mL (Kaplan)`,
+      `Volumen a recambiar: ${r0(vex)} mL (${n} VPE; ≈ ${Math.round(frac * 100)} % removido) · sesión 1 de ${r0(ses)}`,
+      `Qb ${r0(qbMin)} mL/min · extracción de plasma ${r0(rem)} mL/h (FF plasmática ${pct(ffp)}) · duración ≈ ${hm(horas)}`,
+      `Reposición: ${RN[rep]}, igual al volumen extraído${sal ? `; iniciar con ${r0(sal)} mL de solución salina 0.9 %` : ''}`];
+    if (alb > 0) L.push(`  Albúmina 5 %: ${r0(alb)} mL (${r1(gAlb)} g = ${frascos} frascos de albúmina al ${num('trrcTAlbC')} % en ${r0(vDil)} mL de solución salina 0.9 %)`);
+    if (pfc > 0) L.push(`  PFC: ${r0(pfc)} mL (${bolsas} bolsas); premedicar por riesgo de reacción`);
+    L.push(anti === 'hep' ? `Heparina: bolo ${r0(hepB * peso)} UI; infusión ${r0(hepI)} UI/h según necesidad` : 'Sin anticoagulación');
+    L.push('Calcio profiláctico; Ca iónico, Mg, BH y tiempos de coagulación antes y después. IgG IV, rituximab y fármacos unidos a proteínas: después de la sesión.');
+    TORD = L.join('\n'); $('trrcTOrder').textContent = TORD;
+  }
+  function copyT() {
+    const t = TORD, b = $('trrcTCopy'), ok = () => { if (typeof window.showToast === 'function') window.showToast('📋 Orden de recambio copiada'); else { b.textContent = '✅ Copiada'; setTimeout(() => b.textContent = '📋 Copiar orden', 1800); } };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fb); else fb();
+    function fb() { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { } a.remove(); }
+  }
+
+  function calcAll() { try { renderP(); renderR(); renderF(); renderT(); } catch (e) { console.error('TRRC', e); } }
   document.addEventListener('input', e => { if (e.target && (e.target.id === 'trrcFQef' || e.target.id === 'trrcFFD')) e.target.dataset.touched = '1'; }, true);
 
   window.abrirCalculadoraTRRC = open;
