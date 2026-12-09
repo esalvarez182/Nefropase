@@ -2142,9 +2142,24 @@ function cerrarModalNotificaciones() {
   }
   function npFilasPeso(p) {
     const h = p.historialPeso || {};
-    return Object.keys(h).sort().filter(k => h[k] && (h[k].pre || h[k].post)).map(k => ({
+    const filas = Object.keys(h).sort().filter(k => h[k] && (h[k].pre || h[k].post)).map(k => ({
       fecha: k, pre: h[k].pre || '', post: h[k].post || '', sdg: npSemanasGestacion(p.fum, k)
     }));
+    // Ganancia semanal: peso postdiálisis de hoy menos el de hace ~7 días (registro entre 5 y 9 días antes);
+    // si falta el post se usa el pre.
+    const ref = f => npNum(f.post) !== null ? npNum(f.post) : npNum(f.pre);
+    filas.forEach((f, i) => {
+      const t = new Date(f.fecha + 'T12:00:00');
+      let mejor = null, mejorDif = 99;
+      for (let j = i - 1; j >= 0; j--) {
+        const dias = Math.round((t - new Date(filas[j].fecha + 'T12:00:00')) / 864e5);
+        if (dias > 9) break;
+        if (dias >= 5 && Math.abs(dias - 7) < mejorDif) { mejor = filas[j]; mejorDif = Math.abs(dias - 7); }
+      }
+      const a = ref(f), b = mejor ? ref(mejor) : null;
+      f.semanal = (a !== null && b !== null) ? ((a - b >= 0 ? '+' : '') + (a - b).toFixed(1) + ' kg') : '';
+    });
+    return filas;
   }
   function npKg(v) { return v ? (/kg/i.test(v) ? v : v + ' kg') : ''; }
 
@@ -2180,19 +2195,22 @@ function cerrarModalNotificaciones() {
           <button type="button" onclick="guardarFumBitacora('${id}')" style="padding:4px 10px;border:1px solid #f9a8d4;background:#fdf2f8;color:#9d174d;border-radius:6px;font-weight:700;cursor:pointer;">Guardar FUM</button>
           <span style="color:#64748b;">(para calcular semanas de gestación)</span>
         </div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:6px;">Ganancia semanal = peso postdiálisis del día − peso postdiálisis de hace 7 días.</div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead><tr style="background:#fdf2f8;">
             <th style="border:1px solid #e2e8f0;padding:6px;text-align:left;">Fecha</th>
             <th style="border:1px solid #e2e8f0;padding:6px;">Peso prediálisis</th>
             <th style="border:1px solid #e2e8f0;padding:6px;">Peso postdiálisis</th>
+            <th style="border:1px solid #e2e8f0;padding:6px;">Ganancia semanal</th>
             <th style="border:1px solid #e2e8f0;padding:6px;">Semanas de gestación</th>
           </tr></thead>
           <tbody>${filas.length ? filas.map(f => `<tr>
             <td style="border:1px solid #e2e8f0;padding:6px;">${npFechaCorta(f.fecha)}</td>
             <td style="border:1px solid #e2e8f0;padding:6px;text-align:center;">${npKg(f.pre)}</td>
             <td style="border:1px solid #e2e8f0;padding:6px;text-align:center;">${npKg(f.post)}</td>
+            <td style="border:1px solid #e2e8f0;padding:6px;text-align:center;font-weight:700;color:#9d174d;">${f.semanal}</td>
             <td style="border:1px solid #e2e8f0;padding:6px;text-align:center;">${f.sdg}</td></tr>`).join('')
-          : '<tr><td colspan="4" style="padding:10px;text-align:center;color:#64748b;">Sin registros todavía</td></tr>'}</tbody>
+          : '<tr><td colspan="5" style="padding:10px;text-align:center;color:#64748b;">Sin registros todavía</td></tr>'}</tbody>
         </table>
         <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">
           <button type="button" onclick="imprimirBitacoraPeso('${id}')" style="padding:8px 14px;border:none;background:#9d174d;color:#fff;border-radius:8px;font-weight:700;cursor:pointer;">🖨️ Imprimir bitácora</button>
@@ -2226,9 +2244,9 @@ function cerrarModalNotificaciones() {
       <div style="display:flex;justify-content:space-between;margin:22px 30px 14px;font-size:14px;">
         <div><b>${p.nombre.toUpperCase()}</b><br>${exp}</div><div>${npEdadDesdeClave(p.nss_base || p.nss)}${p.fum ? '<br>FUM: ' + npFechaCorta(p.fum) : ''}</div></div>
       <table style="width:100%;border-collapse:collapse;">
-        <tr><th style="${td}"></th><th style="${td}text-align:left;"><u>Peso Prediálisis</u></th><th style="${td}text-align:left;"><u>Peso Postdiálisis</u></th><th style="${td}text-align:left;"><u>Semanas de gestación</u></th></tr>
-        ${filas.map(f => `<tr><td style="${td}">${npFechaCorta(f.fecha)}</td><td style="${td}text-align:center;">${npKg(f.pre)}</td><td style="${td}text-align:center;">${npKg(f.post)}</td><td style="${td}text-align:center;">${f.sdg}</td></tr>`).join('')}
-        ${Array.from({ length: vacias }).map(() => `<tr><td style="${td}"></td><td style="${td}"></td><td style="${td}"></td><td style="${td}"></td></tr>`).join('')}
+        <tr><th style="${td}"></th><th style="${td}text-align:left;"><u>Peso Prediálisis</u></th><th style="${td}text-align:left;"><u>Peso Postdiálisis</u></th><th style="${td}text-align:left;"><u>Ganancia semanal</u></th><th style="${td}text-align:left;"><u>Semanas de gestación</u></th></tr>
+        ${filas.map(f => `<tr><td style="${td}">${npFechaCorta(f.fecha)}</td><td style="${td}text-align:center;">${npKg(f.pre)}</td><td style="${td}text-align:center;">${npKg(f.post)}</td><td style="${td}text-align:center;">${f.semanal}</td><td style="${td}text-align:center;">${f.sdg}</td></tr>`).join('')}
+        ${Array.from({ length: vacias }).map(() => `<tr><td style="${td}"></td><td style="${td}"></td><td style="${td}"></td><td style="${td}"></td><td style="${td}"></td></tr>`).join('')}
       </table></body></html>`;
     const w = window.open('', '_blank');
     if (!w) { showToast('⚠️ Permite ventanas emergentes para imprimir'); return; }
