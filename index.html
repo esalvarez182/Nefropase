@@ -1822,6 +1822,11 @@ function cerrarModalNotificaciones() {
             <input type="text" id="pppost_${p.id}" value="${p.pp_post || ''}" placeholder="Ej. 44.1" onchange="autoSavePatient('${p.id}')">
           </div>
           <div class="field-item">
+            <label>FUM:</label>
+            <input type="date" id="fum_${p.id}" value="${p.fum || ''}" onchange="autoSavePatient('${p.id}')" title="Fecha de última menstruación">
+            <span style="font-size: 10.5px; font-weight: 700; color: #9d174d;">${npSemanasGestacion(p.fum, document.getElementById('sessionDate').value)}</span>
+          </div>
+          <div class="field-item">
             <label>Bitácora peso:</label>
             <button type="button" onclick="abrirBitacoraPeso('${p.id}')" style="padding: 6px 8px; font-size: 12px; font-weight: 700; border: 1.5px solid #f9a8d4; border-radius: 6px; background: #fdf2f8; color: #9d174d; cursor: pointer;">⚖️ Ver lista</button>
           </div>` : ''}
@@ -1945,6 +1950,8 @@ function cerrarModalNotificaciones() {
     p.pp = document.getElementById(`pp_${id}`).value.trim();
     const ppPostInput = document.getElementById(`pppost_${id}`);
     if (ppPostInput) p.pp_post = ppPostInput.value.trim();
+    const fumInput = document.getElementById(`fum_${id}`);
+    if (fumInput) p.fum = fumInput.value;
     p.uf = document.getElementById(`uf_${id}`).value.trim();
     p.ta_in = document.getElementById(`tain_${id}`).value.trim();
     p.fc_in = document.getElementById(`fcin_${id}`).value.trim();
@@ -2024,6 +2031,7 @@ function cerrarModalNotificaciones() {
       try {
         const pRef = window.fsDoc(window.db, "pacientes", id);
         const extraPeso = {};
+        if (p.controlPeso) extraPeso.fum = p.fum || '';
         if (p.controlPeso && (p.pp || p.pp_post)) {
           extraPeso['historialPeso.' + dateKey] = { pre: p.pp || '', post: p.pp_post || '' };
           if (!p.historialPeso) p.historialPeso = {};
