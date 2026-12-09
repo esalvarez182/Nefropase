@@ -2145,9 +2145,8 @@ function cerrarModalNotificaciones() {
     const filas = Object.keys(h).sort().filter(k => h[k] && (h[k].pre || h[k].post)).map(k => ({
       fecha: k, pre: h[k].pre || '', post: h[k].post || '', sdg: npSemanasGestacion(p.fum, k)
     }));
-    // Ganancia semanal: peso postdiálisis de hoy menos el de hace ~7 días (registro entre 5 y 9 días antes);
-    // si falta el post se usa el pre.
-    const ref = f => npNum(f.post) !== null ? npNum(f.post) : npNum(f.pre);
+    // Ganancia semanal: peso prediálisis de hoy menos el prediálisis de hace ~7 días (registro entre 5 y 9 días antes).
+    const ref = f => npNum(f.pre);
     filas.forEach((f, i) => {
       const t = new Date(f.fecha + 'T12:00:00');
       let mejor = null, mejorDif = 99;
@@ -2195,7 +2194,7 @@ function cerrarModalNotificaciones() {
           <button type="button" onclick="guardarFumBitacora('${id}')" style="padding:4px 10px;border:1px solid #f9a8d4;background:#fdf2f8;color:#9d174d;border-radius:6px;font-weight:700;cursor:pointer;">Guardar FUM</button>
           <span style="color:#64748b;">(para calcular semanas de gestación)</span>
         </div>
-        <div style="font-size:11px;color:#64748b;margin-bottom:6px;">Ganancia semanal = peso postdiálisis del día − peso postdiálisis de hace 7 días.</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:6px;">Ganancia semanal = peso prediálisis del día − peso prediálisis de hace 7 días.</div>
         <table style="width:100%;border-collapse:collapse;font-size:13px;">
           <thead><tr style="background:#fdf2f8;">
             <th style="border:1px solid #e2e8f0;padding:6px;text-align:left;">Fecha</th>
